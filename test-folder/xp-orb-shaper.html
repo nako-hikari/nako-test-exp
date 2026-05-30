@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XP Shape Builder</title>
+<link rel="stylesheet" href="https://raw.githubusercontent.com/nako-hikari/support-files/main/css/nako-alt-yellow.css">
+<style>
+/* FIX: Centered Canvas Viewport Background Grid Alignment Layout */
+.viewport-container {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    background: var(--box-bg);
+    background-image: 
+        linear-gradient(to right, rgba(45, 45, 56, 0.3) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(45, 45, 56, 0.3) 1px, transparent 1px);
+    background-size: 75px 75px;
+    background-position: center center; /* Kept center centered to match intersection */
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+/* absolute center anchor zone point for all instances */
+.viewport-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+}
+
+/* FIX: True center absolute anchor origin system */
+.orb-instance {
+    position: absolute;
+    background-image: url('https://raw.githubusercontent.com/nako-hikari/support-files/main/assets/xp_orb.png');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    box-shadow: none;
+    /* Do not set top/left properties here; they are managed dynamically at 0px offset relative to parent zone center */
+}
+
+.orb-instance.highlighted {
+    outline: 2px solid #ffffff !important;
+    box-shadow: 0 0 8px #ffffff !important;
+    z-index: 999 !important;
+}
+
+/* Canvas strip unique range inputs override rules */
+.canvas-control-strip {
+    margin-top: var(--space-lg);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xl);
+    flex-wrap: wrap;
+}
+
+.zoom-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 160px;
+    height: 6px;
+    border-radius: var(--radius-sm);
+    background: var(--border-color);
+    outline: none;
+    cursor: pointer;
+}
+
+.zoom-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent-light);
+    transition: background var(--transition-fast);
+}
+
+.zoom-slider::-webkit-slider-thumb:hover {
+    background: var(--accent-light-hover);
+}
+
+.zoom-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent-light);
+    border: none;
+    transition: background var(--transition-fast);
+}
+
+.zoom-slider::-moz-range-thumb:hover {
+    background: var(--accent-light-hover);
+}
+
+/* Controls Grid styling */
+.block-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+}
+
+/* Tall block structure configuration layout */
+.block-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    background: var(--box-bg);
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+}
+
+.block-row-top, .block-row-bottom {
+    display: grid;
+    align-items: center;
+    gap: var(--space-md);
+}
+
+.block-row-top {
+    grid-template-columns: auto 1fr 1fr;
+}
+
+.block-row-bottom {
+    grid-template-columns: 1fr auto;
+}
+
+.block-num {
+    font-weight: 600;
+    color: var(--accent-light);
+    min-width: 24px;
+}
+
+.field-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.field-group label {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Whimsical Stitched active module cards override rules */
+.card-stitched {
+    background: var(--container-bg);
+    border: 2px dashed var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-deep);
+    padding: var(--space-xl);
+}
+
+/* Output Layout configurations */
+.output-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+.code-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+.code-label {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.code-box-wrapper {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: stretch;
+}
+
+/* Config Controls styling */
+.config-row {
+    display: flex;
+    gap: var(--space-xl);
+    align-items: center;
+    margin-bottom: var(--space-md);
+    flex-wrap: wrap;
+}
+
+.check-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    cursor: pointer;
+}
+
+.check-group input {
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <h1>XP SHAPE BUILDER</h1>
+
+    <div class="card">
+        <h2>Visual Canvas</h2>
+        <div class="viewport-container" id="grid-viewport">
+            <div class="viewport-center" id="canvas-center"></div>
+        </div>
+        <div class="canvas-control-strip">
+            <button class="btn-primary" id="btn-add">Add Item</button>
+            <input type="range" min="1" max="10" value="1" class="zoom-slider" id="canvas-zoom">
+        </div>
+    </div>
+
+    <div class="card-stitched">
+        <h2>Orb Blocks</h2>
+        <div class="block-list" id="block-list"></div>
+    </div>
+
+    <div class="card">
+        <h2>Individual Commands</h2>
+        <div class="output-section" id="individual-outputs"></div>
+        <div style="margin-top: var(--space-md); display: flex; justify-content: flex-end;">
+            <button class="btn-primary" id="btn-copy-all" style="font-size: 12px; padding: var(--space-sm) var(--space-lg);">Copy All Commands</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>NPC Setup</h2>
+        <div class="config-row">
+            <div class="field-group" style="flex: 1; max-width: 300px;">
+                <label>Structure Name</label>
+                <input type="text" id="struct-name" value="xp_orb">
+            </div>
+            <label class="check-group">
+                <input type="checkbox" id="cmd-tower">
+                <span>CMD Tower</span>
+            </label>
+        </div>
+        <div class="code-box-wrapper">
+            <div class="output-box overflow-scroll" id="npc-setup-box" style="white-space: pre; max-height: 250px;"></div>
+            <button class="btn-secondary" onclick="copyText('npc-setup-box')">Copy</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Optional</h2>
+        <div class="output-section">
+            <div class="code-container">
+                <div class="code-label">Create objective</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-1">/scoreboard objectives add time dummy</div>
+                    <button class="btn-secondary" onclick="copyText('opt-1')">Copy</button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="code-label">Timer</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-2">/scoreboard players add @e[type=xp_orb, tag=xp_orb] add time 1</div>
+                    <button class="btn-secondary" onclick="copyText('opt-2')">Copy</button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="code-label">Kill after 1/4 of a second</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-3">/kill @e[type=xp_orb, tag=xp_orb, scores={time=5..}]</div>
+                    <button class="btn-secondary" onclick="copyText('opt-3')">Copy</button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="code-label">Teleport</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-4">/execute as @e[type=xp_orb, tag=xp_orb] at @s run tp ~~0.04~</div>
+                    <button class="btn-secondary" onclick="copyText('opt-4')">Copy</button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="code-label">Scaling</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-5">/playanimation @e[type=xp_orb, tag=xp_orb] animation.player.attack.positions x 0 "v.scale=1;" setValue</div>
+                    <button class="btn-secondary" onclick="copyText('opt-5')">Copy</button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="code-label">Face player</div>
+                <div class="code-box-wrapper">
+                    <div class="output-box" id="opt-6">/playanimation @e[type=xp_orb, tag=xp_orb] animation.warden.move none 0 "v.body_x_rot=-q.camera_rotation(0);" rot</div>
+                    <button class="btn-secondary" onclick="copyText('opt-6')">Copy</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="footer-title">By Nako Hikari</div>
+        <div class="footer-links">
+            <a href="https://github.com/nako-hikari/" target="_blank" class="social">
+                <img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/github.svg" alt="GitHub">
+                GitHub
+            </a>
+            <a href="https://m.youtube.com/@NaCryst" target="_blank" class="social">
+                <img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/youtube.svg" alt="YouTube">
+                YouTube
+            </a>
+            <a href="https://www.tiktok.com/@nako_hikari_mc" target="_blank" class="social">
+                <img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/tiktok.svg" alt="TikTok">
+                TikTok
+            </a>
+            <a href="https://ko-fi.com/arialicee" target="_blank" class="social kofi">
+                <img src="https://raw.githubusercontent.com/nako-hikari/support-files/main/assets/kofi-icon.png" alt="Ko-fi">
+                Support me on Ko-fi
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+let items = [];
+let nextId = 1;
+let currentZoomFactor = 1.0;
+
+const canvasCenter = document.getElementById('canvas-center');
+const gridViewport = document.getElementById('grid-viewport');
+const blockList = document.getElementById('block-list');
+const individualOutputs = document.getElementById('individual-outputs');
+const npcSetupBox = document.getElementById('npc-setup-box');
+const structNameInput = document.getElementById('struct-name');
+const cmdTowerCheck = document.getElementById('cmd-tower');
+const zoomSlider = document.getElementById('canvas-zoom');
+
+document.getElementById('btn-add').addEventListener('click', () => {
+    const item = {
+        id: nextId++,
+        xz: 1.0,
+        y: 1.0,
+        ypos: 0.0
+    };
+    items.push(item);
+    render();
+});
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.block-row') && !e.target.closest('input')) {
+        highlight(null);
+    }
+});
+
+structNameInput.addEventListener('input', renderNPCSetup);
+cmdTowerCheck.addEventListener('change', renderNPCSetup);
+
+zoomSlider.addEventListener('input', (e) => {
+    const indexValue = parseInt(e.target.value) - 1; 
+    currentZoomFactor = Math.pow(1.5, indexValue);
+    
+    // Explicitly calculate layout grid dimension shifting offsets perfectly centered
+    const baseGridSize = 75 / currentZoomFactor;
+    gridViewport.style.backgroundSize = `${baseGridSize}px ${baseGridSize}px`;
+    
+    updateOrbVisualPositions();
+});
+
+document.getElementById('btn-copy-all').addEventListener('click', () => {
+    let normalAnimations = [];
+    let yposAnimations = [];
+
+    items.forEach((item, index) => {
+        const num = index + 1;
+        normalAnimations.push(`/playanimation @e[tag=xp_orb${num}, tag=!exxp] animation.creeper.swelling none 0 "v.swelling_scale1 = v.swelling_scale1 ?? ( ${item.xz} * v.scale);v.swelling_scale2 = v.swelling_scale2 ?? ( ${item.y} * v.scale);" nako:xp_scale`);
+        
+        if (item.ypos !== 0) {
+            yposAnimations.push(`/playanimation @e[tag=xp_orb${num}] animation.parrot.dance none 0 "variable.dance.y= ${item.ypos} * v.scale;" ypos`);
+        }
+    });
+
+    const allCommands = [...normalAnimations, ...yposAnimations].join('\n');
+    if (allCommands) {
+        navigator.clipboard.writeText(allCommands).catch(console.error);
+    }
+});
+
+/* FIX: Refactored visual alignment logic to center from absolute coordinates */
+function updateOrbVisualPositions() {
+    items.forEach((item) => {
+        const orb = document.getElementById(`orb-view-${item.id}`);
+        if (orb) {
+            const calculatedWidth = (75 * item.xz) / currentZoomFactor;
+            const calculatedHeight = (75 * item.y) / currentZoomFactor;
+            const calculatedYOffset = (75 * item.ypos) / currentZoomFactor;
+            
+            orb.style.width = calculatedWidth + 'px';
+            orb.style.height = calculatedHeight + 'px';
+            
+            // Absolute alignment: keeps the element exact center-anchored while moving the offset on Y
+            orb.style.left = '0px';
+            orb.style.top = '0px';
+            orb.style.transform = `translate(-50%, calc(-50% - ${calculatedYOffset}px))`;
+        }
+    });
+}
+
+function render() {
+    canvasCenter.innerHTML = '';
+    blockList.innerHTML = '';
+    individualOutputs.innerHTML = '';
+
+    items.forEach((item, index) => {
+        const num = index + 1;
+
+        const orb = document.createElement('div');
+        orb.className = 'orb-instance';
+        orb.id = `orb-view-${item.id}`;
+        orb.style.zIndex = num;
+        canvasCenter.appendChild(orb);
+
+        const row = document.createElement('div');
+        row.className = 'block-row';
+        row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            highlight(orb);
+        });
+
+        // Top layout row section assembly
+        const topRow = document.createElement('div');
+        topRow.className = 'block-row-top';
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'block-num';
+        numSpan.textContent = '#' + num;
+        topRow.appendChild(numSpan);
+
+        const xzGroup = document.createElement('div');
+        xzGroup.className = 'field-group';
+        const xzLabel = document.createElement('label');
+        xzLabel.textContent = 'XZ:';
+        const xzInput = document.createElement('input');
+        xzInput.type = 'number';
+        xzInput.step = 'any'; 
+        xzInput.value = item.xz;
+        xzInput.addEventListener('input', (e) => {
+            item.xz = parseFloat(e.target.value) || 0;
+            updateOrbVisualPositions();
+            updateOutputs();
+        });
+        xzGroup.appendChild(xzLabel);
+        xzGroup.appendChild(xzInput);
+        topRow.appendChild(xzGroup);
+
+        const yGroup = document.createElement('div');
+        yGroup.className = 'field-group';
+        const yLabel = document.createElement('label');
+        yLabel.textContent = 'Y:';
+        const yInput = document.createElement('input');
+        yInput.type = 'number';
+        yInput.step = 'any'; 
+        yInput.value = item.y;
+        yInput.addEventListener('input', (e) => {
+            item.y = parseFloat(e.target.value) || 0;
+            updateOrbVisualPositions();
+            updateOutputs();
+        });
+        yGroup.appendChild(yLabel);
+        yGroup.appendChild(yInput);
+        topRow.appendChild(yGroup);
+
+        row.appendChild(topRow);
+
+        // Bottom layout row section assembly
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'block-row-bottom';
+
+        const yposGroup = document.createElement('div');
+        yposGroup.className = 'field-group';
+        const yposLabel = document.createElement('label');
+        yposLabel.textContent = 'ypos:';
+        const yposInput = document.createElement('input');
+        yposInput.type = 'number';
+        yposInput.step = 'any';
+        yposInput.value = item.ypos;
+        yposInput.addEventListener('input', (e) => {
+            item.ypos = parseFloat(e.target.value) || 0;
+            updateOrbVisualPositions();
+            updateOutputs();
+        });
+        yposGroup.appendChild(yposLabel);
+        yposGroup.appendChild(yposInput);
+        bottomRow.appendChild(yposGroup);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-secondary';
+        delBtn.style.background = '#5c2626';
+        delBtn.style.fontSize = '12px';
+        delBtn.style.padding = 'var(--space-sm) var(--space-md)';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            items.splice(index, 1);
+            render();
+        });
+        bottomRow.appendChild(delBtn);
+
+        row.appendChild(bottomRow);
+        blockList.appendChild(row);
+    });
+
+    updateOrbVisualPositions();
+    updateOutputs();
+}
+
+function highlight(activeOrb) {
+    document.querySelectorAll('.orb-instance').forEach(el => el.classList.remove('highlighted'));
+    if (activeOrb) activeOrb.classList.add('highlighted');
+}
+
+function updateOutputs() {
+    individualOutputs.innerHTML = '';
+    
+    let normalCodeContainers = [];
+    let yposCodeContainers = [];
+
+    items.forEach((item, index) => {
+        const num = index + 1;
+
+        // Code block container generation for normal animation outputs
+        const normalContainer = document.createElement('div');
+        normalContainer.className = 'code-container';
+        const normalLabel = document.createElement('div');
+        normalLabel.className = 'code-label';
+        normalLabel.textContent = `Block #${num} Scale Command`;
+        normalContainer.appendChild(normalLabel);
+
+        const normalWrapper = document.createElement('div');
+        normalWrapper.className = 'code-box-wrapper';
+        const normalBox = document.createElement('div');
+        normalBox.className = 'output-box';
+        normalBox.id = `scale-box-${item.id}`;
+        normalBox.textContent = `/playanimation @e[tag=xp_orb${num}, tag=!exxp] animation.creeper.swelling none 0 "v.swelling_scale1 = v.swelling_scale1 ?? ( ${item.xz} * v.scale);v.swelling_scale2 = v.swelling_scale2 ?? ( ${item.y} * v.scale);" nako:xp_scale`;
+        normalWrapper.appendChild(normalBox);
+
+        const normalCopy = document.createElement('button');
+        normalCopy.className = 'btn-secondary';
+        normalCopy.textContent = 'Copy';
+        normalCopy.addEventListener('click', () => copyText(`scale-box-${item.id}`));
+        normalWrapper.appendChild(normalCopy);
+        normalContainer.appendChild(normalWrapper);
+        normalCodeContainers.push(normalContainer);
+
+        // Separated box structural generation for active YPos animation configs
+        if (item.ypos !== 0) {
+            const yposContainer = document.createElement('div');
+            yposContainer.className = 'code-container';
+            const yposLabel = document.createElement('div');
+            yposLabel.className = 'code-label';
+            yposLabel.textContent = `Block #${num} Position Command`;
+            yposContainer.appendChild(yposLabel);
+
+            const yposWrapper = document.createElement('div');
+            yposWrapper.className = 'code-box-wrapper';
+            const yposBox = document.createElement('div');
+            yposBox.className = 'output-box';
+            yposBox.id = `ypos-box-${item.id}`;
+            yposBox.textContent = `/playanimation @e[tag=xp_orb${num}] animation.parrot.dance none 0 "variable.dance.y= ${item.ypos} * v.scale;" ypos`;
+            yposWrapper.appendChild(yposBox);
+
+            const yposCopy = document.createElement('button');
+            yposCopy.className = 'btn-secondary';
+            yposCopy.textContent = 'Copy';
+            yposCopy.addEventListener('click', () => copyText(`ypos-box-${item.id}`));
+            yposWrapper.appendChild(yposCopy);
+            yposContainer.appendChild(yposWrapper);
+            yposCodeContainers.push(yposContainer);
+        }
+    });
+
+    // Append items sequentially guaranteeing tidy separated block layout outputs
+    normalCodeContainers.forEach(container => individualOutputs.appendChild(container));
+    yposCodeContainers.forEach(container => individualOutputs.appendChild(container));
+
+    renderNPCSetup();
+}
+
+function renderNPCSetup() {
+    if (items.length === 0) {
+        npcSetupBox.textContent = '';
+        return;
+    }
+
+    const sName = structNameInput.value || "xp_orb";
+    const total = items.length;
+    let lines = [];
+
+    lines.push(`/kill @e[type=xp_orb]`);
+    for (let i = 0; i < total; i++) {
+        lines.push(`/summon xp_orb ~~3~`);
+    }
+    lines.push(`/tp @e[type=xp_orb, c=${total}] ~~3.5~`);
+
+    for (let i = 1; i <= total; i++) {
+        let tags = [];
+        for (let j = 1; j < i; j++) {
+            tags.push(`tag=!xp_orb${j}`);
+        }
+        let tagStr = tags.length > 0 ? ',' + tags.join(',') : '';
+        lines.push(`/tag @e[type=xp_orb${tagStr},c=1] add xp_orb${i}`);
+    }
+
+    lines.push(`/tag @e[type=xp_orb, r=5] add xp_orb`);
+    lines.push(`/structure save ${sName} ~ ~3 ~ ~ ~3 ~ true disk false`);
+
+    if (cmdTowerCheck.checked) {
+        let yposCount = items.filter(item => item.ypos !== 0).length;
+        let totalFillHeight = total + 3 + yposCount;
+        lines.push(`/setblock ~ ~ ~ repeating_command_block["facing_direction"=1]`);
+        lines.push(`/fill ~ ~1 ~ ~ ~${totalFillHeight} ~ chain_command_block["facing_direction"=1]`);
+    }
+
+    lines.push(`/kill @s`);
+    npcSetupBox.textContent = lines.join('\n');
+}
+
+function copyText(elementId) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    navigator.clipboard.writeText(el.textContent || el.innerText).catch(console.error);
+}
+</script>
+</body>
+</html>
